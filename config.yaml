@@ -1,10 +1,16 @@
 llm:
   gemini_model: gemini-2.5-flash
-  local_model: qwen3-4b
+  local_model: gemma-4-E4B-it
   enable_thinking: false
 
 curator:
   top_n: 15
+  tool_budget: 12      # max fetch_source/search_web/read_article calls per run
+  recursion_limit: 25  # hard cap on agent loop steps (LangGraph recursion_limit)
+
+critic:
+  enabled: true
+  max_revisions: 2     # revision rounds before shipping whatever curate produced
 
 discord:
   chunk_size: 2000

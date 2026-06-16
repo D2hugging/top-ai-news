@@ -1,61 +1,64 @@
-from typing import List
-from langchain_core.tools import tool
+import logging
+from langgraph.errors import GraphRecursionError
 from langgraph.prebuilt import create_react_agent
 from llm import get_llm
 from config import CONFIG
-from news_sources import REGISTRY
+from news_sources import fetch_all
+from persistence import load_recent_urls
+from tools import CurationSession, build_tools
 
 
 llm = get_llm()
 
-def curate_items(items: list, top_n: int | None = None, seen_urls: set = None) -> list:
+
+def run_curator(top_n: int | None = None, critique: str | None = None) -> list[dict]:
+    """Run the curator agent: harvest, dedup, and select today's stories.
+
+    If `critique` is given (a revision round driven by the critic), it is
+    appended to the prompt so the agent corrects its previous selection."""
+    cfg = CONFIG.get("curator", {})
     if top_n is None:
-        top_n = CONFIG.get("curator", {}).get("top_n", 15)
-    if not items:
-        return []
+        top_n = cfg.get("top_n", 15)
 
-    session_items = list(items)
-    result = {"selected": []}
-    _seen_urls = seen_urls or set()
+    session = CurationSession(
+        seen_urls=load_recent_urls(),
+        budget=cfg.get("tool_budget", 12),
+    )
+    session.add_items(fetch_all())  # initial harvest from enabled sources
 
-    @tool
-    def fetch_more(source: str, limit: int = 10) -> str:
-        """Fetch additional news items from a specific source when current results are
-        insufficient or lack diversity. source must be one of: hackernews, google, meta, nvidia.
-        limit is the number of additional items to fetch (max 30)."""
-        if source not in REGISTRY:
-            return f"Unknown source '{source}'. Choose from: {list(REGISTRY.keys())}"
-        new_items = REGISTRY[source].fetch(min(limit, 30))
-        existing_urls = {item["url"] for item in session_items} | _seen_urls
-        new_items = [i for i in new_items if i["url"] not in existing_urls]
-        session_items.extend(new_items)
-        offset = len(session_items) - len(new_items)
-        preview = "\n".join(f"{offset + j}. {item['title']}" for j, item in enumerate(new_items))
-        return f"Added {len(new_items)} new items from {source}:\n{preview}\nTotal: {len(session_items)}"
-
-    @tool
-    def finalize(indices: List[int]) -> str:
-        """Finalize the curation by selecting items at the given 0-based indices.
-        Call this when you are satisfied with your selection."""
-        valid = [session_items[i] for i in indices if 0 <= i < len(session_items)]
-        result["selected"] = valid
-        return f"Finalized {len(valid)} items."
-
-    agent = create_react_agent(llm, [fetch_more, finalize])
-
-    numbered = "\n".join(f"{i}. {item['title']}" for i, item in enumerate(session_items))
+    numbered = "\n".join(f"{i}. {item['title']}" for i, item in enumerate(session.items))
     prompt = (
-        f"You are an AI news curator. Review the following {len(session_items)} news items "
-        f"and select the best {top_n} stories about AI, machine learning, and technology.\n\n"
+        f"You are an AI news curator. Assemble today's best {top_n} stories about AI, "
+        "machine learning, and technology, then deliver them by calling finalize.\n\n"
+        f"You start with {len(session.items)} fresh candidates (already filtered against "
+        f"recently sent stories):\n{numbered or '(none — fetch or search for stories first)'}\n\n"
         "Guidelines:\n"
         "- Prefer stories with broad impact, novel research, or significant industry news\n"
+        "- Only select individual articles about a specific event or release — NEVER "
+        "homepages, category/topic pages, or newsletter landing pages\n"
         "- Avoid topical duplicates covering the same event\n"
-        "- If current items are insufficient or lack diversity, call fetch_more to get more from a specific source\n"
-        "- When satisfied with your selection, call finalize with the chosen indices\n\n"
-        f"Current items:\n{numbered}"
+        "- If candidates are thin or lack diversity, call fetch_source (hackernews, google, "
+        "meta, nvidia) or search_web for more; promote search results with add_item\n"
+        "- Call read_article when a title alone is not enough to judge a story\n"
+        f"- You have a budget of {session.budget} fetch/search/read calls — spend it wisely\n"
+        f"- If fewer than {top_n} stories are genuinely good, select fewer rather than padding\n"
+        "- Finish by calling finalize with the chosen 0-based candidate indices"
     )
+    if critique:
+        prompt += (
+            f"\n\nA reviewing editor REJECTED your previous selection:\n{critique}\n"
+            "Produce an improved selection that directly addresses this feedback."
+        )
 
-    agent.invoke({"messages": [{"role": "user", "content": prompt}]})
+    agent = create_react_agent(llm, build_tools(session))
+    try:
+        agent.invoke(
+            {"messages": [{"role": "user", "content": prompt}]},
+            {"recursion_limit": cfg.get("recursion_limit", 25)},
+        )
+    except GraphRecursionError:
+        logging.warning("[curator] recursion limit hit before finalize")
 
-    # fallback if agent didn't call finalize
-    return result["selected"] or session_items[:top_n]
+    if not session.finalized:
+        logging.warning(f"[curator] agent did not finalize; falling back to first {top_n} candidates")
+    return session.selected or session.items[:top_n]

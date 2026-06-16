@@ -1,9 +1,6 @@
-# uv
+# uv (pyproject.toml + uv.lock are the dependency source of truth — tracked)
 .venv/
 .uv/
-uv.lock
-main.py
-pyproject.toml
 .python-version
 
 # python
@@ -12,4 +9,4 @@ __pycache__/
 *.pyo
 .env
 
-CLAUDE.md
+.DS_Store

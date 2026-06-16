@@ -13,6 +13,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Regenerate requirements.txt from uv.lock
+        run: uv export --format requirements.txt --no-hashes --no-emit-project --no-dev --no-annotate -o requirements.txt
+
       - name: Sync to Hugging Face
         uses: huggingface/hub-sync@v0.1.0
         with:

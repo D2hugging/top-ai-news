@@ -3,33 +3,41 @@ from typing import TypedDict, List
 import os
 import requests
 from config import CONFIG
-from news_sources import fetch_all
 from translator import translate_titles
 from formatter import format_markdown
-from curator import curate_items
-from persistence import load_recent_urls, save_urls
+from curator import run_curator
+from critic import critique_selection
+from persistence import save_urls
 
 
 class NewsState(TypedDict):
     items: List[dict]
     translated: List[str]
     markdown: str
-    seen_urls: List[str]
-
-
-def node_fetch_all(state: NewsState):
-    return {"items": fetch_all()}
-
-
-def node_dedup(state: NewsState):
-    seen = load_recent_urls()
-    fresh = [item for item in state["items"] if item["url"] not in seen]
-    return {"items": fresh, "seen_urls": list(seen)}
+    critique: str    # critic feedback for the next curate round
+    approved: bool   # critic verdict on the current selection
+    revisions: int   # revision rounds taken so far
 
 
 def node_curate(state: NewsState):
-    seen_urls = set(state.get("seen_urls") or [])
-    return {"items": curate_items(state["items"], seen_urls=seen_urls)}
+    # the curator agent owns fetching, dedup, and selection (see curator.py)
+    return {"items": run_curator(critique=state.get("critique"))}
+
+
+def node_critic(state: NewsState):
+    approved, feedback = critique_selection(state["items"])
+    return {
+        "approved": approved,
+        "critique": feedback,
+        "revisions": state.get("revisions", 0) + 1,
+    }
+
+
+def route_after_critic(state: NewsState) -> str:
+    max_rev = CONFIG.get("critic", {}).get("max_revisions", 2)
+    if state.get("approved") or state.get("revisions", 0) >= max_rev:
+        return "translate"
+    return "curate"
 
 
 def node_translate(state: NewsState):
@@ -70,18 +78,26 @@ def node_send_discord(state: NewsState):
 def build_graph():
     builder = StateGraph(NewsState)
     # add nodes
-    builder.add_node("fetch_all", node_fetch_all)
-    builder.add_node("dedup", node_dedup)
     builder.add_node("curate", node_curate)
     builder.add_node("translate", node_translate)
     builder.add_node("format", node_format)
     builder.add_node("send_discord", node_send_discord)
 
     # add edges
-    builder.set_entry_point("fetch_all")
-    builder.add_edge("fetch_all", "dedup")
-    builder.add_edge("dedup", "curate")
-    builder.add_edge("curate", "translate")
+    builder.set_entry_point("curate")
+
+    # optional critic loop: review the selection and send back for revision
+    # (bounded by critic.max_revisions). Disable to get the single-pass path.
+    if CONFIG.get("critic", {}).get("enabled", True):
+        builder.add_node("critic", node_critic)
+        builder.add_edge("curate", "critic")
+        builder.add_conditional_edges(
+            "critic", route_after_critic,
+            {"curate": "curate", "translate": "translate"},
+        )
+    else:
+        builder.add_edge("curate", "translate")
+
     builder.add_edge("translate", "format")
     builder.add_edge("format", "send_discord")
     builder.add_edge("send_discord", END)

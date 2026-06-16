@@ -1,5 +1,5 @@
 import feedparser
-from .base import NewsSource
+from .base import NewsSource, rss_date
 
 
 class MetaNewsSource(NewsSource):
@@ -8,6 +8,6 @@ class MetaNewsSource(NewsSource):
     def fetch(self, limit=10):
         feed = feedparser.parse("https://engineering.fb.com/feed/")
         return [
-            {"title": e.title, "url": e.link, "created_at": e.get("published", "")[:10]}
+            {"title": e.title, "url": e.link, "created_at": rss_date(e)}
             for e in feed.entries[:limit]
         ]
