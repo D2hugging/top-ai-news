@@ -8,7 +8,7 @@ sdk_version: 5.35.0
 app_file: app.py
 pinned: false
 license: apache-2.0
-short_description: Daily AI news digest, curated by an agent and translated to Chinese
+short_description: Daily AI news digest, curated and translated to Chinese
 ---
 
 # AI News Bot
