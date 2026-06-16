@@ -8,6 +8,10 @@ dependencies = [
     "ddgs>=9.14.4",
     "fastapi>=0.134.0",
     "feedparser>=6.0.12",
+    # Not imported by the app (it's pure FastAPI), but the HF Space is a Gradio
+    # SDK Space, so HF force-installs gradio==<sdk_version>. Pinning it here keeps
+    # our resolved/exported deps compatible with that injection (notably pydantic<2.12).
+    "gradio[mcp,oauth]==5.35.0",
     "huggingface-hub>=1.19.0",
     "langchain-core>=1.2.16",
     "langchain-google-genai>=4.2.1",
