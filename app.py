@@ -3,7 +3,7 @@ import logging
 from fastapi import FastAPI, Request, HTTPException, BackgroundTasks
 from fastapi.responses import JSONResponse
 from config import reload_config
-from graph_runner import build_graph
+from graph_runner import build_graph, notify_discord, is_quota_error
 
 logging.basicConfig(
     format="%(asctime)s %(levelname)s %(message)s",
@@ -33,10 +33,22 @@ async def run_task_endpoint(request: Request, background_tasks: BackgroundTasks)
 
     def run_once():
         logging.info("Running the graph once for API call...")
-        graph = build_graph()
-        result = graph.invoke({})
-        logging.info("Graph execution finished.")
-        logging.info(result.get("markdown", "No markdown content generated."))
+        try:
+            graph = build_graph()
+            result = graph.invoke({})
+            logging.info("Graph execution finished.")
+            logging.info(result.get("markdown", "No markdown content generated."))
+        except Exception as e:
+            # Fail gracefully so the background task doesn't crash the ASGI worker.
+            if is_quota_error(e):
+                logging.error(f"Run aborted: Gemini quota/429 hit — {e}")
+                notify_discord(
+                    "⚠️ AI news digest aborted: Gemini API quota exceeded (429). "
+                    "The free-tier daily limit was likely reached — try again later."
+                )
+            else:
+                logging.exception("Run failed with an unexpected error")
+                notify_discord(f"❌ AI news digest failed: {type(e).__name__}: {e}")
 
     background_tasks.add_task(run_once)
     return JSONResponse({"status": "accepted", "message": "Task running in background."})

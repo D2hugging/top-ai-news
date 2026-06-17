@@ -1,6 +1,7 @@
 from langgraph.graph import StateGraph, END
 from typing import TypedDict, List
 import os
+import logging
 import requests
 from config import CONFIG
 from translator import translate_titles
@@ -47,6 +48,24 @@ def node_translate(state: NewsState):
 
 def node_format(state: NewsState):
     return {"markdown": format_markdown("Top AI News", state['items'], state['translated'])}
+
+
+def notify_discord(content: str):
+    """Post a short alert message to Discord. No-op if the webhook is unset."""
+    webhook_url = os.getenv("DISCORD_WEBHOOK_URL")
+    if not webhook_url:
+        logging.warning(f"DISCORD_WEBHOOK_URL not set, skipping alert: {content}")
+        return
+    try:
+        requests.post(webhook_url, json={"content": content[:2000]})
+    except Exception as e:
+        logging.error(f"Failed to send Discord alert: {e}")
+
+
+def is_quota_error(exc: BaseException) -> bool:
+    """True if the exception looks like a Gemini rate-limit/quota (429) error."""
+    s = str(exc).lower()
+    return "429" in s or "resource_exhausted" in s or "exceeded your current quota" in s
 
 
 def node_send_discord(state: NewsState):
