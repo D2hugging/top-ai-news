@@ -5,26 +5,28 @@ llm:
 
 curator:
   top_n: 15
-  tool_budget: 12      # max fetch_source/search_web/read_article calls per run
+  tool_budget: 4       # max fetch_source/search_web/read_article calls (each = 1 LLM call)
   recursion_limit: 25  # hard cap on agent loop steps (LangGraph recursion_limit)
 
 critic:
   enabled: true
-  max_revisions: 2     # revision rounds before shipping whatever curate produced
+  max_revisions: 1     # each revision re-runs the whole curator — keep low for quota
 
 discord:
   chunk_size: 2000
 
 sources:
+  # all enabled so the free initial harvest (HTTP, no LLM) seeds a rich pool —
+  # this avoids the agent spending a Gemini call per fetch_source to gather them
   hackernews:
     enabled: true
     limit: 10
   google:
-    enabled: false
+    enabled: true
     limit: 10
   meta:
-    enabled: false
+    enabled: true
     limit: 10
   nvidia:
-    enabled: false
+    enabled: true
     limit: 10
