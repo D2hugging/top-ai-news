@@ -42,7 +42,9 @@ def run_curator(top_n: int | None = None, critique: str | None = None) -> list[d
         "- Only select individual articles about a specific event or release — NEVER "
         "homepages, category/topic pages, or newsletter landing pages\n"
         "- Avoid topical duplicates covering the same event\n"
-        f"- If fewer than {top_n} stories are genuinely good, select fewer rather than padding\n"
+        f"- Aim to select exactly {top_n} stories. Your candidates usually contain enough — "
+        f"pick the best {top_n}. If they fall short, call search_web/fetch_source to reach "
+        f"{top_n}. Only select fewer if {top_n} worthwhile stories genuinely do not exist today\n"
         "- Finish by calling finalize with the chosen 0-based candidate indices"
     )
     if critique:

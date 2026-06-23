@@ -20,13 +20,13 @@ sources:
   # this avoids the agent spending a Gemini call per fetch_source to gather them
   hackernews:
     enabled: true
-    limit: 10
+    limit: 40         # deep enough that ~15 survive dedup most days (free HTTP, no LLM cost)
   google:
     enabled: true
-    limit: 10
+    limit: 15
   meta:
     enabled: true
-    limit: 10
+    limit: 15
   nvidia:
     enabled: true
-    limit: 10
+    limit: 15
