@@ -20,8 +20,9 @@ jobs:
         run: uv export --format requirements.txt --no-hashes --no-emit-project --no-dev --no-annotate -o requirements.txt
 
       - name: Sync to Hugging Face
-        uses: huggingface/hub-sync@v0.1.0
+        uses: huggingface/hub-sync@v0.3.0
         with:
           github_repo_id: ${{ github.repository }}
           huggingface_repo_id: 0xd2d/hacker-top-news
           hf_token: ${{ secrets.HF_TOKEN }}
+          hf_version: '2.6.0'
