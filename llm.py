@@ -13,6 +13,6 @@ def get_llm():
         )
     from langchain_google_genai import ChatGoogleGenerativeAI
     return ChatGoogleGenerativeAI(
-        model=llm_cfg.get("gemini_model", "gemini-2.5-flash"),
+        model=llm_cfg.get("gemini_model", "gemini-3.5-flash-lite"),
         google_api_key=GOOGLE_API_KEY,
     )

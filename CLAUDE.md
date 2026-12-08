@@ -43,7 +43,7 @@ The `curate → critic` loop is non-linear: the critic reviews the selection and
 - **`formatter.py`** — Numbered markdown with the translated title as a blockquote.
 - **`graph_runner.py`** — Assembles the graph; `node_send_discord` chunks messages (≤2000 chars), then calls `save_urls`. Note: if `DISCORD_WEBHOOK_URL` is unset, URLs are not saved either.
 - **`persistence.py`** — Stores sent URLs in an HF dataset repo: `recent_urls.json` (rolling 180 days, used for dedup) and `all_urls.json` (append-only history).
-- **`llm.py`** — `get_llm()` returns a local OpenAI-compatible model or `gemini-2.5-flash` per config/env.
+- **`llm.py`** — `get_llm()` returns a local OpenAI-compatible model or `gemini-3.5-flash-lite` per config/env.
 - **`config.py` / `config.yaml`** — YAML config with hot reload via `POST /api/reload-config`.
 
 ### app.py
