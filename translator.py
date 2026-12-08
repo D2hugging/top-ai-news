@@ -21,7 +21,7 @@ def translate_titles(titles):
     )
     response = llm.invoke(prompt)
 
-    lines = [l.split(". ", 1)[-1].strip() for l in response.content.strip().split("\n") if l.strip()]
+    lines = [l.split(". ", 1)[-1].strip() for l in response.text.strip().split("\n") if l.strip()]
 
     # fallback: pad with empty strings if LLM returns fewer lines than expected
     while len(lines) < len(titles):

@@ -24,7 +24,7 @@ def critique_selection(items: list[dict]) -> tuple[bool, str]:
         "If the digest is solid, reply exactly: APPROVE\n"
         "Otherwise reply: REVISE: <which items to drop, and that replacements are needed>"
     )
-    resp = llm.invoke(prompt).content.strip()
+    resp = llm.invoke(prompt).text.strip()
     if resp.upper().startswith("APPROVE"):
         logging.info("[critic] APPROVE")
         return True, ""
